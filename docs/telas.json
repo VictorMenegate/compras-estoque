@@ -1,0 +1,8 @@
+{ "telas": [
+  { "nome": "inicio", "rota": "/" },
+  { "nome": "item", "rota": "/estoque/3" },
+  { "nome": "cotacao", "rota": "/cotacoes/1" },
+  { "nome": "ordem", "rota": "/ordens/58" },
+  { "nome": "curva", "rota": "/curva" },
+  { "nome": "contagem", "rota": "/contagens/3" }
+] }

@@ -2,15 +2,15 @@
 
 O que comprar hoje, quanto e de quem: sugestão de compra explicada, cotação, ordem, recebimento conferido e um livro de estoque que não se edita.
 
-![Itens no ponto de pedido, por fornecedor, com a régua de cobertura em dias: o que está na prateleira, a falta e a compra sugerida](docs/inicio.png)
+![Uma prateleira por fornecedor, com cada produto em pé e o nível de estoque dentro dele; à direita, a nota com o pedido em montagem](docs/inicio.png)
 
 A loja, os produtos, os fornecedores e as pessoas são fictícios. Não há integração com ERP, nota fiscal eletrônica nem e-mail: marcar uma ordem como enviada só registra a data, e as respostas da cotação são digitadas.
 
 ## O que faz
 
-- **Comprar**: itens no ponto de pedido, agrupados por fornecedor. A régua mostra em dias o estoque, o que está a caminho, o buraco e a compra sugerida. Abrir a linha mostra a conta inteira.
+- **Comprar**: uma prateleira por fornecedor. A altura cheia de cada produto é o alvo de estoque; dentro aparecem o que há, o que está a caminho e o que entra no pedido, com o ponto de pedido marcado. A lista mostra o mesmo em dias. Abrir um produto mostra a conta inteira, e a nota ao lado soma o pedido.
 - **Cotações**: solicitação, convite, respostas e mapa comparativo com três caminhos (melhor conjunto, menor preço por item, um fornecedor só) ou escolha à mão. Fechar gera uma ordem por fornecedor.
-- **Ordens**: rascunho editável, envio, recebimento parcial e conferência da nota contra a contagem. Falta, avaria, sobra e preço diferente viram divergência com resolução.
+- **Ordens e chegadas**: rascunho editável, envio, agenda do que deve chegar, recebimento parcial e conferência da nota contra a contagem. Falta, avaria, sobra e preço diferente viram divergência com resolução.
 - **Livro de estoque** com custo médio móvel, estorno e lançamento retroativo, com prévia do efeito antes de gravar.
 - **Contagens** às cegas por corredor ou classe.
 - **Curva ABC**, histórico de preço por fornecedor e prazo de entrega medido contra o combinado.

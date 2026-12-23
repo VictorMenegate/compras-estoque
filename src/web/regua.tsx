@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Trecho } from '../core/cobertura.ts'
 import type { Analise } from '../server/analise.ts'
-import { dinheiro, numero } from './kit/formato.ts'
+import { numero } from './kit/formato.ts'
 import { daqui, decimal, plural } from './util.tsx'
 
 export type Resumida = Omit<Analise, 'vendas'>
@@ -9,7 +9,10 @@ export const HORIZONTE = 75
 const MARCAS = [0, 15, 30, 45, 60]
 const NOMES: Record<Trecho['tipo'], string> = { estoque: 'Na prateleira', caminho: 'A caminho', falta: 'Falta', compra: 'Compra sugerida' }
 
-export const Legenda = () => <ul className="legenda">{(['estoque', 'caminho', 'compra', 'falta'] as const).map((t) => <li key={t}><i className={`t-${t}`} />{NOMES[t]}</li>)}</ul>
+export const Legenda = (p: { potes?: boolean }) => (
+  <ul className="legenda">{(['estoque', 'caminho', 'compra', 'falta'] as const).filter((t) => !p.potes || t !== 'falta').map((t) => <li key={t}><i className={`t-${t}`} />{p.potes && t === 'compra' ? 'No pedido' : NOMES[t]}</li>)}
+    {p.potes && <li><i className="t-ponto" />Ponto de pedido</li>}</ul>
+)
 
 export const Eixo = (p: { hoje: string }) => (
   <div className="eixo" aria-hidden="true">{MARCAS.map((d) => <span key={d} style={{ left: `${(d / HORIZONTE) * 100}%` }}><b>{d === 0 ? 'Hoje' : daqui(p.hoje, d)}</b>{d > 0 && <small>{d} dias</small>}</span>)}</div>
@@ -31,24 +34,26 @@ export function Regua(p: { trechos: Trecho[]; hoje: string; alta?: boolean; curt
   )
 }
 
-const Passo = (p: { rotulo: string; valor: ReactNode; conta: ReactNode; forte?: boolean }) => (
-  <div className={p.forte ? 'passo forte' : 'passo'}><dt>{p.rotulo}</dt><dd>{p.valor}</dd><small>{p.conta}</small></div>
+const Parcela = (p: { sinal?: string; valor: ReactNode; nome: string; conta: ReactNode; final?: boolean }) => (
+  <div className={p.final ? 'parcela final' : 'parcela'}>{p.sinal && <i aria-hidden="true">{p.sinal}</i>}<dt>{p.nome}</dt><dd>{p.valor}</dd><small>{p.conta}</small></div>
 )
-/** A conta da sugestão, na ordem em que é feita. */
+/** A conta da sugestão escrita como conta: duas linhas, cada uma terminando no seu resultado. */
 export function Conta({ item: i }: { item: Resumida }) {
   const s = i.sugestao
   const f = i.fornecedor
   if (!s || !f) return <p className="mudo">Sem fornecedor preferido com preço, não há o que calcular.</p>
+  const nivel = i.nivel * 100
   return (
     <div className="conta">
       <dl>
-        <Passo rotulo="Vende por dia" valor={decimal(i.demanda.media)} conta={`± ${decimal(i.demanda.desvio)} em ${plural(i.demanda.amostras, 'dia', 'dias')}`} />
-        <Passo rotulo="Fornecedor leva" valor={`${decimal(f.prazo.media)} dias`} conta={f.prazo.origem === 'historico' ? `± ${decimal(f.prazo.desvio)} em ${plural(f.prazo.amostras, 'entrega', 'entregas')}` : 'prazo combinado'} />
-        <Passo rotulo="Segurança" valor={decimal(s.seguranca)} conta={`classe ${i.abc.classe}, ${decimal(i.nivel * 100, i.nivel * 100 % 1 ? 1 : 0)}% de serviço`} />
-        <Passo rotulo="Ponto de pedido" valor={numero(s.ponto)} conta={`${decimal(s.consumoNoPrazo)} no prazo + segurança`} />
-        <Passo rotulo="Posição" valor={numero(s.posicao)} conta={`${numero(i.saldo)} na loja + ${numero(i.aCaminho)} a caminho`} />
-        <Passo rotulo="Alvo" valor={numero(s.alvo)} conta={`ponto + ${f.ciclo} dias de venda`} />
-        <Passo forte rotulo="Comprar" valor={numero(s.qtd)} conta={s.necessidade ? `faltam ${numero(s.necessidade)}, caixa de ${f.multiplo}, mínimo ${f.minimo}` : 'posição acima do ponto'} />
+        <Parcela valor={decimal(s.consumoNoPrazo)} nome="Venda no prazo" conta={<>{decimal(i.demanda.media)} ± {decimal(i.demanda.desvio)} por dia, em {plural(i.demanda.amostras, 'dia', 'dias')}<br />{decimal(f.prazo.media)}{f.prazo.origem === 'historico' ? ` ± ${decimal(f.prazo.desvio)} dias, em ${plural(f.prazo.amostras, 'entrega', 'entregas')}` : ' dias combinados'}</>} />
+        <Parcela sinal="+" valor={decimal(s.seguranca)} nome="Segurança" conta={`classe ${i.abc.classe}, ${decimal(nivel, nivel % 1 ? 1 : 0)}% de serviço`} />
+        <Parcela final sinal="=" valor={numero(s.ponto)} nome="Ponto de pedido" conta={`posição de hoje: ${numero(s.posicao)}`} />
+      </dl>
+      <dl>
+        <Parcela valor={numero(s.alvo)} nome="Alvo" conta={`ponto + ${f.ciclo} dias de venda`} />
+        <Parcela sinal="−" valor={numero(s.posicao)} nome="Posição" conta={`${numero(i.saldo)} na loja, ${numero(i.aCaminho)} a caminho`} />
+        <Parcela final sinal="=" valor={numero(s.qtd)} nome="Comprar" conta={s.necessidade ? `faltam ${numero(s.necessidade)}, caixa de ${f.multiplo}, mínimo ${f.minimo}` : 'posição acima do ponto'} />
       </dl>
       {(i.demanda.diasSemEstoque > 0 || i.demanda.amostras < 14) && (
         <p className="mudo">{i.demanda.diasSemEstoque > 0 && `${plural(i.demanda.diasSemEstoque, 'dia sem estoque ficou', 'dias sem estoque ficaram')} fora da média. `}{i.demanda.amostras < 14 && 'Pouco histórico: confira a quantidade.'}</p>
@@ -56,4 +61,3 @@ export function Conta({ item: i }: { item: Resumida }) {
     </div>
   )
 }
-export const valorDaCompra = (i: Resumida, qtd: number) => dinheiro(qtd * (i.fornecedor?.preco ?? 0))

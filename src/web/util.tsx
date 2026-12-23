@@ -52,7 +52,7 @@ const ORDEM: Record<string, [string, Tom]> = {
   pendente: ['Sem resposta', 'aviso'], respondida: ['Respondeu', 'bom'], recusada: ['Recusou', 'neutro'],
 }
 export const Status = (p: { de: string }) => { const [r, t] = ORDEM[p.de] ?? [p.de, 'neutro']; return <Selo tom={t}>{r}</Selo> }
-const SITUACAO: Record<string, [string, Tom]> = {
+export const SITUACAO: Record<string, [string, Tom]> = {
   falta: ['Vai faltar', 'ruim'], comprar: ['Comprar', 'aviso'], caminho: ['A caminho', 'destaque'], bom: ['Coberto', 'bom'], excesso: ['Excesso', 'aviso'], parado: ['Sem venda', 'neutro'],
 }
 export const SeloSituacao = (p: { de: string; saldo?: number }) => { const [r, t] = p.saldo === 0 && p.de === 'falta' ? ['Em falta', 'ruim'] as const : SITUACAO[p.de]!; return <Selo tom={t}>{r}</Selo> }

@@ -4,9 +4,10 @@ import { diaDe } from '../../core/tempo.ts'
 import { api, useDados } from '../kit/api.ts'
 import { dinheiro, numero } from '../kit/formato.ts'
 import { Linhas } from '../kit/graficos.tsx'
-import { Botao, Campo, Cartao, Dialogo, Estado, Numeros, Selo, Tabela, Topo } from '../kit/ui.tsx'
+import { Botao, Campo, Dialogo, Estado, Parte, Selo, Tabela, Topo } from '../kit/ui.tsx'
+import { Pote } from '../pote.tsx'
 import { Conta, Eixo, Legenda, Regua, type Resumida } from '../regua.tsx'
-import { CampoDinheiro, CampoInteiro, Classe, SeloSituacao, TIPOS, agir, agoraNoCampo, campoParaInstante, decimal, diaCurto, plural, quando, useNome } from '../util.tsx'
+import { CampoDinheiro, CampoInteiro, Classe, SeloSituacao, TIPOS, agir, agoraNoCampo, campoParaInstante, diaCurto, plural, quando, useNome } from '../util.tsx'
 import { EditarItem } from './Estoque.tsx'
 import { Estornar } from './Ordem.tsx'
 
@@ -26,32 +27,39 @@ export function Item({ id }: { id: string }) {
   const livro = useDados<{ total: number; linhas: LinhaLivro[] }>(`/api/itens/${id}/livro?pagina=${pagina}`)
   const [dialogo, setDialogo] = useState<'lancar' | 'editar' | 'fornecedores' | null>(null)
   const [estornando, setEstornando] = useState<LinhaLivro | null>(null)
-  if (!i) return <><Topo titulo="Item" /><Estado {...estado}>{null}</Estado></>
+  if (!i) return <div className="pagina"><Topo titulo="Item" /><Estado {...estado}>{null}</Estado></div>
   const feito = () => { setDialogo(null); setEstornando(null); void recarregar(); void livro.recarregar() }
   const paginas = Math.ceil((livro.dados?.total ?? 0) / 20)
   const compradoDe = i.fornecedores.map((f) => ({ nome: f.nome, valores: i.serie.map(({ dia }) => i.precos.filter((p) => p.fornecedor_id === f.fornecedor_id && diaDe(p.data) <= dia).at(-1)?.preco ?? null) }))
   const dias = i.serie.map((s) => diaCurto(s.dia))
 
+  const pedindo = i.sugestao && i.solicitacao === null && i.rascunho === null ? i.sugestao.qtd : 0
+
   return (
-    <>
-      <Topo titulo={i.nome} sub={<span className="linha-flex"><Classe de={i.abc.classe} />{i.sku}, {i.categoria}{i.local && `, ${i.local}`}{i.ativo ? <SeloSituacao de={i.situacao} saldo={i.saldo} /> : <Selo>Inativo</Selo>}</span>}>
-        <Botao onClick={() => setDialogo('editar')}>Editar</Botao><Botao onClick={() => setDialogo('fornecedores')}>Fornecedores</Botao><Botao tipo="primario" onClick={() => setDialogo('lancar')}>Lançar</Botao>
-      </Topo>
-      <Numeros itens={[
-        { rotulo: 'Saldo', valor: `${numero(i.saldo)} ${i.unidade}`, nota: i.aCaminho > 0 ? `${numero(i.aCaminho)} a caminho` : undefined },
-        { rotulo: 'Custo médio', valor: dinheiro(i.medio) },
-        { rotulo: 'Valor em estoque', valor: dinheiro(i.valor) },
-        { rotulo: 'Cobertura', valor: i.demanda.media ? plural(Math.floor(i.saldo / i.demanda.media), 'dia', 'dias') : 'Sem venda', nota: i.demanda.media ? `${decimal(i.demanda.media)} por dia` : undefined },
-      ]} />
-      <Cartao titulo="Cobertura" acao={<Legenda />}>
-        <div className="cobertura-item"><Eixo hoje={i.hoje} /><Regua alta trechos={i.trechos} hoje={i.hoje} /></div>
-        <Conta item={i} />
-      </Cartao>
-      <div className="grade g2">
-        <Cartao titulo="Saldo, 90 dias"><Linhas area rotulos={dias} formato={(n) => numero(n)} series={[{ nome: 'Saldo', valores: i.serie.map((s) => s.saldo) }, ...(i.sugestao ? [{ nome: 'Ponto de pedido', cor: 'var(--mudo)', tracejada: true, valores: dias.map(() => i.sugestao!.ponto) }] : [])]} /></Cartao>
-        <Cartao titulo="Preço por fornecedor"><Linhas semZero rotulos={dias} formato={dinheiro} series={[...compradoDe, { nome: 'Custo médio', cor: 'var(--mudo)', tracejada: true, valores: i.serie.map((s) => s.medio) }]} /></Cartao>
-      </div>
-      <Cartao titulo="Livro de estoque" acao={paginas > 1 && <span className="linha-flex"><Botao pequeno disabled={pagina === 0} aria-label="Mais recentes" onClick={() => setPagina(pagina - 1)}>‹</Botao><small className="mudo">{pagina + 1} de {paginas}</small><Botao pequeno disabled={pagina + 1 >= paginas} aria-label="Mais antigos" onClick={() => setPagina(pagina + 1)}>›</Botao></span>}>
+    <div className="ficha">
+      <aside className="ficha-item">
+        <h1>{i.nome}</h1>
+        <p className="mudo">{i.sku}, {i.categoria}{i.local && <>, <b>{i.local}</b></>}</p>
+        <div className="linha-flex"><Classe de={i.abc.classe} />{i.ativo ? <SeloSituacao de={i.situacao} saldo={i.saldo} /> : <Selo>Inativo</Selo>}</div>
+        <div className="ficha-pote"><Pote marcas item={i} compra={pedindo} /></div>
+        <p className="ficha-saldo"><strong>{numero(i.saldo)}</strong> {i.unidade}{i.demanda.media > 0 && <span>{plural(Math.floor(i.saldo / i.demanda.media), 'dia', 'dias')} de venda</span>}</p>
+        <dl className="rol">
+          {i.aCaminho > 0 && <div><dt>A caminho</dt><dd>{numero(i.aCaminho)} {i.unidade}</dd></div>}
+          <div><dt>Custo médio</dt><dd>{dinheiro(i.medio)}</dd></div>
+          <div><dt>Valor em estoque</dt><dd>{dinheiro(i.valor)}</dd></div>
+        </dl>
+        <div className="ficha-acoes"><Botao tipo="primario" onClick={() => setDialogo('lancar')}>Lançar</Botao><Botao onClick={() => setDialogo('fornecedores')}>Fornecedores</Botao><Botao onClick={() => setDialogo('editar')}>Editar</Botao></div>
+      </aside>
+      <div className="pagina">
+        <Parte titulo="Cobertura" acao={<Legenda />}>
+          <Eixo hoje={i.hoje} /><Regua alta trechos={i.trechos} hoje={i.hoje} />
+          <Conta item={i} />
+        </Parte>
+        <div className="par">
+          <Parte titulo="Saldo, 90 dias"><Linhas area rotulos={dias} formato={(n) => numero(n)} series={[{ nome: 'Saldo', cor: 'var(--marrom)', valores: i.serie.map((s) => s.saldo) }, ...(i.sugestao ? [{ nome: 'Ponto de pedido', cor: 'var(--mudo)', tracejada: true, valores: dias.map(() => i.sugestao!.ponto) }] : [])]} /></Parte>
+          <Parte titulo="Preço por fornecedor"><Linhas semZero rotulos={dias} formato={dinheiro} series={[...compradoDe, { nome: 'Custo médio', cor: 'var(--mudo)', tracejada: true, valores: i.serie.map((s) => s.medio) }]} /></Parte>
+        </div>
+        <Parte titulo="Livro de estoque" acao={paginas > 1 && <span className="linha-flex"><Botao pequeno disabled={pagina === 0} aria-label="Mais recentes" onClick={() => setPagina(pagina - 1)}>‹</Botao><small className="mudo">{pagina + 1} de {paginas}</small><Botao pequeno disabled={pagina + 1 >= paginas} aria-label="Mais antigos" onClick={() => setPagina(pagina + 1)}>›</Botao></span>}>
         <Estado {...livro}><Tabela linhas={livro.dados?.linhas ?? []} chave={(l) => l.id} vazio="Nenhum lançamento" colunas={[
           { titulo: 'Data', ver: (l) => <>{quando(l.data)}{diaDe(l.criado_em) !== diaDe(l.data) && <small title={`Lançado em ${quando(l.criado_em)}`}>lançado {quando(l.criado_em)}</small>}</> },
           { titulo: 'Lançamento', ver: (l) => <><span className={l.estornado_por ? 'riscado' : ''}>{TIPOS[l.tipo]}{l.contado !== null && `: ${numero(l.contado)}`}</span><small>{[l.documento, l.autor].filter(Boolean).join(', ')}</small></> },
@@ -61,14 +69,15 @@ export function Item({ id }: { id: string }) {
           { titulo: 'Custo médio', num: true, ver: (l) => dinheiro(l.medio) },
           { titulo: '', ver: (l) => !l.estornado_por && !['compra', 'contagem', 'estorno'].includes(l.tipo) && <Botao pequeno tipo="fantasma" onClick={() => setEstornando(l)}>Estornar</Botao> },
         ]} /></Estado>
-      </Cartao>
+        </Parte>
+      </div>
       {dialogo === 'lancar' && <Lancar item={i} aoFechar={() => setDialogo(null)} aoGravar={feito} />}
       {dialogo === 'editar' && <EditarItem item={i} aoFechar={() => setDialogo(null)} aoGravar={feito} />}
       {dialogo === 'fornecedores' && <Vinculos item={i} aoFechar={() => setDialogo(null)} aoGravar={feito} />}
       {estornando && <Estornar titulo={`Estornar ${TIPOS[estornando.tipo].toLowerCase()} de ${numero(Math.abs(estornando.qtd))}`} aoFechar={() => setEstornando(null)} aoConfirmar={async (autor) => {
         if (await agir(() => api(`/api/movimentos/${estornando.id}/estorno`, 'POST', { autor }), 'Lançamento estornado')) feito()
       }} />}
-    </>
+    </div>
   )
 }
 
@@ -122,14 +131,13 @@ function Vinculos({ item, aoFechar, aoGravar }: { item: Dados; aoFechar: () => v
     <Dialogo largo titulo={`Fornecedores de ${item.nome}`} aoFechar={aoFechar} pe={<Botao tipo="primario" disabled={!valido} onClick={async () => {
       if (await agir(() => api(`/api/itens/${item.id}/fornecedores`, 'PUT', linhas.map(({ nome: _, ...l }) => l)), 'Fornecedores gravados')) aoGravar()
     }}>Gravar</Botao>}>
-      {linhas.length > 0 && <div className="rolagem"><table className="conferencia"><thead><tr><th>Preferido</th><th>Fornecedor</th><th>Caixa</th><th>Mínimo</th><th>Preço</th><th /></tr></thead><tbody>{linhas.map((l) => (
+      {linhas.length > 0 && <div className="rolagem"><table className="tabela vinculos"><thead><tr><th>Preferido</th><th>Caixa</th><th>Mínimo</th><th>Preço</th><th /></tr></thead><tbody>{linhas.map((l) => (
         <tr key={l.fornecedorId}>
-          <td><input type="radio" name="preferido" aria-label={`Preferir ${l.nome}`} checked={l.preferido} onChange={() => setLinhas((t) => t.map((x) => ({ ...x, preferido: x.fornecedorId === l.fornecedorId })))} /></td>
-          <td>{l.nome}</td>
-          <td><CampoInteiro rotulo={`Caixa de ${l.nome}`} min={1} valor={l.multiplo} aoMudar={(multiplo) => trocar(l.fornecedorId, { multiplo })} /></td>
-          <td><CampoInteiro rotulo={`Mínimo de ${l.nome}`} min={1} valor={l.minimo} aoMudar={(minimo) => trocar(l.fornecedorId, { minimo })} /></td>
-          <td><CampoDinheiro rotulo={`Preço de ${l.nome}`} valor={l.preco} aoMudar={(preco) => trocar(l.fornecedorId, { preco })} /></td>
-          <td><Botao pequeno tipo="fantasma" aria-label={`Tirar ${l.nome}`} onClick={() => setLinhas((t) => t.filter((x) => x.fornecedorId !== l.fornecedorId))}>×</Botao></td>
+          <td><label className="linha-flex"><input type="radio" name="preferido" aria-label={`Preferir ${l.nome}`} checked={l.preferido} onChange={() => setLinhas((t) => t.map((x) => ({ ...x, preferido: x.fornecedorId === l.fornecedorId })))} />{l.nome}</label></td>
+          <td data-titulo="Caixa"><CampoInteiro rotulo={`Caixa de ${l.nome}`} min={1} valor={l.multiplo} aoMudar={(multiplo) => trocar(l.fornecedorId, { multiplo })} /></td>
+          <td data-titulo="Mínimo"><CampoInteiro rotulo={`Mínimo de ${l.nome}`} min={1} valor={l.minimo} aoMudar={(minimo) => trocar(l.fornecedorId, { minimo })} /></td>
+          <td data-titulo="Preço"><CampoDinheiro rotulo={`Preço de ${l.nome}`} valor={l.preco} aoMudar={(preco) => trocar(l.fornecedorId, { preco })} /></td>
+          <td data-titulo=""><Botao pequeno tipo="fantasma" aria-label={`Tirar ${l.nome}`} onClick={() => setLinhas((t) => t.filter((x) => x.fornecedorId !== l.fornecedorId))}>×</Botao></td>
         </tr>))}</tbody></table></div>}
       {livres.length > 0 && <Campo rotulo="Adicionar fornecedor">{(id) => <select id={id} value="" onChange={(e) => { const f = livres.find((x) => x.id === Number(e.target.value))!; setLinhas((t) => [...t, { fornecedorId: f.id, nome: f.nome, multiplo: 1, minimo: 1, preco: null, preferido: !t.length }]) }}>
         <option value="" disabled>Escolher</option>{livres.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}</select>}</Campo>}

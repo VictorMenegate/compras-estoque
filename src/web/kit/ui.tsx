@@ -3,48 +3,66 @@ import { useRota } from './rota.ts'
 
 export type Tom = 'neutro' | 'bom' | 'aviso' | 'ruim' | 'destaque'
 
-export function Casca(p: { nome: string; itens: { para: string; rotulo: string; conta?: number }[]; children: ReactNode; rodape?: ReactNode }) {
+interface Destino { para: string; rotulo: string; conta?: number }
+const Marca = () => (
+  <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+    <path d="M7 5h7v9H7zM18 8h7v6h-7zM7 19h9v7H7zM20 17h5v9h-5z" fill="var(--sobre-faixa)" /><path d="M3 14h26v3H3zM3 26h26v3H3z" fill="var(--mostarda)" />
+  </svg>
+)
+/** As etapas da compra são um caminho ligado por linha; o resto é consulta e fica embaixo, solto. */
+export function Casca(p: { nome: string; etapas: Destino[]; outros: Destino[]; children: ReactNode }) {
   const { caminho } = useRota()
+  const [aberto, setAberto] = useState(false)
+  useEffect(() => setAberto(false), [caminho])
+  const ativo = (d: Destino) => (d.para === '/' ? caminho === '/' : caminho === d.para || caminho.startsWith(`${d.para}/`))
+  const elo = (d: Destino) => <a key={d.para} href={`#${d.para}`} aria-current={ativo(d) ? 'page' : undefined}><span data-rotulo={d.rotulo}>{d.rotulo}</span>{d.conta ? <b>{d.conta}</b> : null}</a>
   return (
     <div className="casca">
-      <aside className="trilho">
-        <a className="marca" href="#/"><i aria-hidden="true" />{p.nome}</a>
-        <nav aria-label="Principal">
-          {p.itens.map((i) => {
-            const ativo = i.para === '/' ? caminho === '/' : caminho === i.para || caminho.startsWith(`${i.para}/`)
-            return <a key={i.para} href={`#${i.para}`} aria-current={ativo ? 'page' : undefined}>{i.rotulo}{i.conta ? <b>{i.conta}</b> : null}</a>
-          })}
-        </nav>
-        {p.rodape && <div className="trilho-pe">{p.rodape}</div>}
+      <aside className="faixa">
+        <a className="marca" href="#/"><Marca />{p.nome}</a>
+        <nav className="etapas-nav" aria-label="Etapas da compra">{p.etapas.map(elo)}
+          <button type="button" className="mais" aria-expanded={aberto} aria-current={p.outros.some(ativo) ? 'page' : undefined} onClick={() => setAberto(!aberto)}><span data-rotulo="Mais">Mais</span></button></nav>
+        <nav className="outros-nav" data-aberto={aberto} aria-label="Consulta e cadastro">{p.outros.map(elo)}</nav>
       </aside>
+      {aberto && <div className="veu" onClick={() => setAberto(false)} />}
       <main>{p.children}</main>
     </div>
   )
 }
 export const Topo = (p: { titulo: string; sub?: ReactNode; children?: ReactNode }) => (
-  <header className="topo"><div><h1>{p.titulo}</h1>{p.sub && <p>{p.sub}</p>}</div><div className="acoes">{p.children}</div></header>
+  <header className="topo"><div><h1>{p.titulo}</h1>{p.sub && <p>{p.sub}</p>}</div>{p.children && <div className="acoes">{p.children}</div>}</header>
 )
+/** Papel preso à direita com a decisão em montagem. No celular vira uma barra que abre, ou fica no fim da página se `solta`. */
+export function Nota(p: { titulo: string; resumo?: ReactNode; total?: ReactNode; children?: ReactNode; acoes?: ReactNode; solta?: boolean }) {
+  const [aberta, setAberta] = useState(false)
+  return (
+    <aside className={p.solta ? 'nota nota-solta' : 'nota'} data-aberta={aberta} aria-label={p.titulo}>
+      <button type="button" className="nota-alca" aria-expanded={aberta} onClick={() => setAberta(!aberta)}><strong>{p.total ?? p.titulo}</strong><span>{p.resumo}</span><i aria-hidden="true" /></button>
+      <header><h2>{p.titulo}</h2></header>
+      <div className="nota-corpo">{p.children}</div>
+      <footer>{p.total && <div className="nota-total"><strong>{p.total}</strong>{p.resumo && <span>{p.resumo}</span>}</div>}{p.acoes && <div className="nota-acoes">{p.acoes}</div>}</footer>
+    </aside>
+  )
+}
 export function Botao({ tipo = 'comum', pequeno, className = '', ...r }: ButtonHTMLAttributes<HTMLButtonElement> & { tipo?: 'comum' | 'primario' | 'perigo' | 'fantasma'; pequeno?: boolean }) {
   return <button type="button" {...r} className={`btn btn-${tipo} ${pequeno ? 'btn-p' : ''} ${className}`} />
 }
 export const Selo = (p: { tom?: Tom; children: ReactNode }) => <span className={`selo selo-${p.tom ?? 'neutro'}`}>{p.children}</span>
-export const Cartao = (p: { titulo?: ReactNode; acao?: ReactNode; className?: string; children: ReactNode }) => (
-  <section className={`cartao ${p.className ?? ''}`}>{(p.titulo || p.acao) && <header><h2>{p.titulo}</h2>{p.acao}</header>}{p.children}</section>
-)
-export const Numeros = (p: { itens: { rotulo: string; valor: ReactNode; nota?: ReactNode; tom?: Tom }[] }) => (
-  <dl className="numeros">{p.itens.map((i) => <div key={i.rotulo}><dt>{i.rotulo}</dt><dd>{i.valor}</dd>{i.nota && <small className={`tom-${i.tom ?? 'neutro'}`}>{i.nota}</small>}</div>)}</dl>
+/** Trecho da página aberto por um filete, com o título em cima. */
+export const Parte = (p: { titulo?: ReactNode; acao?: ReactNode; className?: string; children: ReactNode }) => (
+  <section className={`parte ${p.className ?? ''}`}>{(p.titulo || p.acao) && <header><h2>{p.titulo}</h2>{p.acao}</header>}{p.children}</section>
 )
 export interface Coluna<T> { titulo: string; ver: (l: T) => ReactNode; num?: boolean; largura?: string }
 export function Tabela<T>(p: { linhas: T[]; colunas: Coluna<T>[]; chave: (l: T) => string | number; aoAbrir?: (l: T) => void; vazio?: string }) {
   if (!p.linhas.length) return <Vazio>{p.vazio ?? 'Nada por aqui'}</Vazio>
   return (
-    <div className="rolagem"><table>
+    <div className="rolagem"><table className="tabela">
       <thead><tr>{p.colunas.map((c, i) => <th key={i} className={c.num ? 'num' : ''} style={{ width: c.largura }}>{c.titulo}</th>)}</tr></thead>
       <tbody>{p.linhas.map((l) => (
         <tr key={p.chave(l)} className={p.aoAbrir ? 'abre' : ''} tabIndex={p.aoAbrir ? 0 : undefined}
           onClick={p.aoAbrir && ((e) => { if (!(e.target as HTMLElement).closest('button,a,input,select')) p.aoAbrir!(l) })}
           onKeyDown={p.aoAbrir && ((e) => { if (e.key === 'Enter' && e.target === e.currentTarget) p.aoAbrir!(l) })}>
-          {p.colunas.map((c, i) => <td key={i} className={c.num ? 'num' : ''}>{c.ver(l)}</td>)}
+          {p.colunas.map((c, i) => <td key={i} className={c.num ? 'num' : ''} data-titulo={c.titulo}>{c.ver(l)}</td>)}
         </tr>))}</tbody>
     </table></div>
   )
@@ -69,7 +87,7 @@ export function Dialogo(p: { titulo: string; aoFechar: () => void; children: Rea
   useEffect(() => { if (!ref.current!.open) ref.current!.showModal() }, [])
   return (
     <dialog ref={ref} className={p.largo ? 'largo' : ''} aria-label={p.titulo} onCancel={(e) => { e.preventDefault(); p.aoFechar() }} onMouseDown={(e) => { if (e.target === ref.current) p.aoFechar() }}>
-      <div className="dialogo"><header><h2>{p.titulo}</h2><Botao tipo="fantasma" pequeno aria-label="Fechar" onClick={p.aoFechar}>×</Botao></header><div className="dialogo-corpo">{p.children}</div>{p.pe && <footer>{p.pe}</footer>}</div>
+      <div className="dialogo"><header><h2>{p.titulo}</h2><Botao tipo="fantasma" pequeno aria-label="Fechar" className="fechar" onClick={p.aoFechar}>×</Botao></header><div className="dialogo-corpo">{p.children}</div>{p.pe && <footer>{p.pe}</footer>}</div>
     </dialog>
   )
 }

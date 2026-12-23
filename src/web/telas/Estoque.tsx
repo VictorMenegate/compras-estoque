@@ -2,49 +2,61 @@ import { useState } from 'react'
 import { api, useDados } from '../kit/api.ts'
 import { dinheiro, numero } from '../kit/formato.ts'
 import { ir } from '../kit/rota.ts'
-import { Botao, Campo, Cartao, Dialogo, Estado, Numeros, Tabela, Topo } from '../kit/ui.tsx'
+import { Botao, Campo, Dialogo, Estado, Topo, Vazio } from '../kit/ui.tsx'
 import { Regua, type Resumida } from '../regua.tsx'
-import { Classe, SeloSituacao, agir, plural } from '../util.tsx'
+import { Classe, SITUACAO, SeloSituacao, agir, plural } from '../util.tsx'
 
 const semAcento = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+const corredor = (i: Resumida) => i.local.split('-')[0] || ''
 
+/** O estoque na ordem em que se anda por ele: corredor por corredor. */
 export function Estoque() {
   const { dados, ...estado } = useDados<{ hoje: string; itens: Resumida[] }>('/api/itens')
   const [busca, setBusca] = useState('')
   const [classe, setClasse] = useState('')
   const [situacao, setSituacao] = useState('')
   const [novo, setNovo] = useState(false)
-  const ativos = dados?.itens.filter((i) => i.ativo) ?? []
-  const lista = (dados?.itens ?? []).filter((i) => (situacao === 'inativo' ? !i.ativo : i.ativo && (!situacao || i.situacao === situacao))
-    && (!classe || i.abc.classe === classe) && semAcento(`${i.nome} ${i.sku} ${i.local}`).includes(semAcento(busca)))
-  const excesso = ativos.filter((i) => i.situacao === 'excesso' || i.situacao === 'parado')
+  const todos = dados?.itens ?? []
+  const ativos = todos.filter((i) => i.ativo)
+  const daSituacao = (i: Resumida, s: string) => (s === 'inativo' ? !i.ativo : !!i.ativo && (!s || i.situacao === s))
+  const lista = todos.filter((i) => daSituacao(i, situacao) && (!classe || i.abc.classe === classe) && semAcento(`${i.nome} ${i.sku} ${i.local}`).includes(semAcento(busca)))
+  const encalhe = ativos.filter((i) => i.situacao === 'excesso' || i.situacao === 'parado')
+  const zerados = ativos.filter((i) => i.saldo === 0).length
+  const faceta = (titulo: string, atual: string, trocar: (v: string) => void, opcoes: [string, string, number][]) => (
+    <fieldset className="faceta"><legend>{titulo}</legend>{opcoes.map(([v, r, n]) => <button key={v} type="button" aria-pressed={atual === v} onClick={() => trocar(atual === v ? '' : v)}>{r}<b>{n}</b></button>)}</fieldset>
+  )
   return (
-    <>
-      <Topo titulo="Estoque"><Botao tipo="primario" onClick={() => setNovo(true)}>Novo item</Botao></Topo>
-      <Estado {...estado}>
-        <Numeros itens={[
-          { rotulo: 'Valor em estoque', valor: dinheiro(ativos.reduce((s, i) => s + i.valor, 0)) },
-          { rotulo: 'Em falta', valor: ativos.filter((i) => i.saldo === 0).length, nota: `de ${plural(ativos.length, 'item', 'itens')}` },
-          { rotulo: 'Excesso ou sem venda', valor: dinheiro(excesso.reduce((s, i) => s + i.valor, 0)), nota: plural(excesso.length, 'item', 'itens') },
-        ]} />
-        <Cartao>
-          <div className="filtros">
-            <input type="search" aria-label="Buscar item" placeholder="Nome, código ou local" value={busca} onChange={(e) => setBusca(e.target.value)} />
-            <select aria-label="Classe" value={classe} onChange={(e) => setClasse(e.target.value)}><option value="">Todas as classes</option>{['A', 'B', 'C'].map((c) => <option key={c} value={c}>Classe {c}</option>)}</select>
-            <select aria-label="Situação" value={situacao} onChange={(e) => setSituacao(e.target.value)}><option value="">Toda situação</option><option value="falta">Vai faltar</option><option value="comprar">Comprar</option><option value="caminho">A caminho</option><option value="bom">Coberto</option><option value="excesso">Excesso</option><option value="parado">Sem venda</option><option value="inativo">Inativos</option></select>
-          </div>
-          <Tabela linhas={lista} chave={(i) => i.id} aoAbrir={(i) => ir(`/estoque/${i.id}`)} vazio="Nenhum item com esse filtro" colunas={[
-            { titulo: 'Item', ver: (i) => <a className="item-nome" href={`#/estoque/${i.id}`}><Classe de={i.abc.classe} /><span>{i.nome}<small>{i.sku}, {i.local || 'sem local'}</small></span></a> },
-            { titulo: 'Situação', ver: (i) => <SeloSituacao de={i.situacao} saldo={i.saldo} /> },
-            { titulo: 'Cobertura', largura: '200px', ver: (i) => <Regua curta trechos={i.trechos.filter((t) => t.tipo !== 'compra')} hoje={dados!.hoje} /> },
-            { titulo: 'Saldo', num: true, ver: (i) => <>{numero(i.saldo)} {i.unidade}{i.aCaminho > 0 && <small>+{numero(i.aCaminho)}</small>}</> },
-            { titulo: 'Custo médio', num: true, ver: (i) => dinheiro(i.medio) },
-            { titulo: 'Valor', num: true, ver: (i) => dinheiro(i.valor) },
-          ]} />
-        </Cartao>
-      </Estado>
+    <div className="pagina">
+      <Topo titulo="Estoque" sub={dados && <><b>{dinheiro(ativos.reduce((s, i) => s + i.valor, 0))}</b> em {plural(ativos.length, 'item', 'itens')}, {zerados ? <b className="tom-ruim">{plural(zerados, 'zerado', 'zerados')}</b> : 'nenhum zerado'}{encalhe.length > 0 && <>, {dinheiro(encalhe.reduce((s, i) => s + i.valor, 0))} em excesso ou sem venda</>}</>}>
+        <Botao tipo="primario" onClick={() => setNovo(true)}>Novo item</Botao>
+      </Topo>
+      <Estado {...estado}><div className="deposito">
+        <aside className="facetas">
+          <input type="search" aria-label="Buscar item" placeholder="Nome, código ou local" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          {faceta('Situação', situacao, setSituacao, [...Object.entries(SITUACAO).map(([k, [r]]): [string, string, number] => [k, r, todos.filter((i) => daSituacao(i, k)).length]), ['inativo', 'Inativo', todos.length - ativos.length] as [string, string, number]].filter(([k, , n]) => n > 0 || k === situacao))}
+          {faceta('Classe', classe, setClasse, ['A', 'B', 'C'].map((c) => [c, `Classe ${c}`, ativos.filter((i) => i.abc.classe === c).length]))}
+        </aside>
+        <div className="corredores">
+          {!lista.length && <Vazio>Nenhum item com esse filtro</Vazio>}
+          {[...Map.groupBy(lista.toSorted((a, b) => a.local.localeCompare(b.local) || a.id - b.id), corredor)].map(([c, itens]) => (
+            <section key={c} className="corredor">
+              <h2 aria-label={c ? `Corredor ${c}` : 'Sem local'}>{c || '?'}</h2>
+              <ul>{itens.map((i) => (
+                <li key={i.id}><a href={`#/estoque/${i.id}`}>
+                  <Classe de={i.abc.classe} />
+                  <span className="deposito-nome"><strong>{i.nome}</strong><small>{i.sku}{i.local && `, ${i.local}`}</small></span>
+                  <span className="deposito-sit"><SeloSituacao de={i.situacao} saldo={i.saldo} /></span>
+                  <Regua curta trechos={i.trechos.filter((t) => t.tipo !== 'compra')} hoje={dados!.hoje} />
+                  <span className="num"><b>{numero(i.saldo)} {i.unidade}</b>{i.aCaminho > 0 && <small>+{numero(i.aCaminho)}</small>}</span>
+                  <span className="num">{dinheiro(i.valor)}<small>{dinheiro(i.medio)} cada</small></span>
+                </a></li>
+              ))}</ul>
+            </section>
+          ))}
+        </div>
+      </div></Estado>
       {novo && <EditarItem aoFechar={() => setNovo(false)} aoGravar={(id) => ir(`/estoque/${id}`)} />}
-    </>
+    </div>
   )
 }
 

@@ -2,6 +2,8 @@
 
 O que comprar hoje, quanto e de quem: sugestão de compra explicada, cotação, ordem, recebimento conferido e um livro de estoque que não se edita.
 
+**[Abrir no navegador](https://victormenegate.github.io/projetos/compras-estoque/)**, sem instalar nada. Feito com React, TypeScript, API REST em Node.js, SQL, testes automatizados, Docker e integração contínua.
+
 ![Uma prateleira por fornecedor, com cada produto em pé e o nível de estoque dentro dele; à direita, a nota com o pedido em montagem](docs/inicio.png)
 
 A loja, os produtos, os fornecedores e as pessoas são fictícios. Não há integração com ERP, nota fiscal eletrônica nem e-mail: marcar uma ordem como enviada só registra a data, e as respostas da cotação são digitadas.
